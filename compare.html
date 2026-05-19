@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compare — Open Source Models</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,300&family=DM+Mono:wght@400;500&display=swap');
+
+        :root {
+            --coral:      #e8604a;
+            --coral-lt:   #f07560;
+            --coral-bg:   #f5ded8;
+            --coral-pale: #fdf0ec;
+            --ink:        #2b1d17;
+            --ink-soft:   #6b4c42;
+            --cream:      #fef7f4;
+            --warm-mid:   #c9a99e;
+            --white:      #fffcfb;
+
+            --mistral:    #f97316;
+            --llama:      #7c3aed;
+            --gemma:      #2563eb;
+        }
+
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'DM Sans', system-ui, sans-serif;
+            background: var(--coral-bg);
+            color: var(--ink);
+            min-height: 100vh;
+            padding: 2rem 1.5rem 5rem;
+        }
+
+        #bg-canvas {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .wrap {
+            max-width: 1100px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* ── Header ── */
+        header {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+            padding-bottom: 1.5rem;
+            border-bottom: 2px solid var(--coral);
+        }
+
+        .wordmark h1 {
+            font-family: 'DM Serif Display', Georgia, serif;
+            font-size: clamp(2rem, 4vw, 3rem);
+            letter-spacing: -0.5px;
+            line-height: 1;
+            color: var(--ink);
+        }
+        .wordmark h1 em { font-style: italic; color: var(--coral); }
+        .wordmark p {
+            margin-top: 0.25rem;
+            font-size: 0.8rem;
+            font-weight: 500;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--ink-soft);
+        }
+
+        /* ── Key button ── */
+        .key-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            background: var(--white);
+            border: 1.5px solid var(--warm-mid);
+            border-radius: 999px;
+            padding: 0.45rem 1rem 0.45rem 0.75rem;
+            cursor: pointer;
+            font-size: 0.82rem;
+            font-weight: 500;
+            color: var(--ink-soft);
+            font-family: 'DM Sans', sans-serif;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .key-toggle:hover { border-color: var(--coral); box-shadow: 0 2px 8px rgba(232,96,74,0.18); }
+        .key-dot { width: 7px; height: 7px; border-radius: 50%; background: #d1d5db; }
+        .key-dot.set { background: #4ade80; }
+
+        .key-drawer {
+            background: var(--white);
+            border: 1.5px solid var(--warm-mid);
+            border-radius: 18px;
+            padding: 1.25rem 1.5rem;
+            display: none;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+        .key-drawer.open { display: flex; }
+        .drawer-label {
+            font-size: 0.78rem; font-weight: 600;
+            letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft);
+        }
+        .key-row { display: flex; gap: 0.6rem; }
+        .key-row input {
+            flex: 1; padding: 0.65rem 1rem;
+            background: var(--coral-pale); border: 1.5px solid var(--warm-mid);
+            border-radius: 10px; font-family: 'DM Mono', monospace;
+            font-size: 0.85rem; color: var(--ink); outline: none;
+            transition: border-color 0.2s;
+        }
+        .key-row input:focus { border-color: var(--coral); }
+        .key-row input::placeholder { color: var(--warm-mid); }
+        .btn-save {
+            padding: 0.65rem 1.2rem; background: var(--coral); color: var(--white);
+            border: none; border-radius: 10px; font-size: 0.88rem; font-weight: 600;
+            cursor: pointer; transition: background 0.2s; white-space: nowrap;
+            font-family: 'DM Sans', sans-serif;
+        }
+        .btn-save:hover { background: var(--coral-lt); }
+        .key-note { font-size: 0.75rem; color: var(--warm-mid); }
+
+        /* ── Prompt area ── */
+        .prompt-card {
+            background: var(--white);
+            border: 1.5px solid var(--warm-mid);
+            border-radius: 22px;
+            padding: 1.5rem 1.75rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            box-shadow: 4px 6px 0 rgba(43,29,23,0.06);
+        }
+
+        .prompt-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .prompt-label {
+            font-family: 'DM Serif Display', Georgia, serif;
+            font-size: 1rem;
+            color: var(--ink-soft);
+        }
+        .prompt-label em { font-style: italic; color: var(--coral); }
+
+        .token-note {
+            font-size: 0.75rem;
+            color: var(--warm-mid);
+            background: var(--coral-pale);
+            border-radius: 6px;
+            padding: 0.25rem 0.6rem;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 90px;
+            padding: 0.9rem 1rem;
+            background: var(--coral-pale);
+            border: 1.5px solid transparent;
+            border-radius: 13px;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 1rem;
+            line-height: 1.55;
+            color: var(--ink);
+            resize: vertical;
+            outline: none;
+            transition: border-color 0.2s, background 0.2s;
+        }
+        textarea:focus { border-color: var(--coral); background: var(--cream); }
+        textarea::placeholder { color: var(--warm-mid); font-style: italic; }
+
+        .prompt-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+        }
+
+        .max-tokens-row {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            font-size: 0.8rem;
+            color: var(--ink-soft);
+        }
+        .max-tokens-row input[type="range"] {
+            width: 90px;
+            accent-color: var(--coral);
+        }
+
+        .btn-run {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            padding: 0.75rem 2rem;
+            background: var(--coral);
+            color: var(--white);
+            border: none;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            font-weight: 700;
+            font-family: 'DM Sans', sans-serif;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.12s, box-shadow 0.2s;
+            letter-spacing: 0.02em;
+        }
+        .btn-run:hover {
+            background: var(--coral-lt);
+            box-shadow: 0 8px 20px rgba(232,96,74,0.3);
+            transform: translateY(-1px);
+        }
+        .btn-run:active { transform: scale(0.97); }
+        .btn-run:disabled { background: var(--warm-mid); cursor: not-allowed; transform: none; box-shadow: none; }
+        .btn-run .spin {
+            width: 15px; height: 15px;
+            border: 2px solid rgba(255,255,255,0.35);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.65s linear infinite;
+            display: none;
+        }
+        .btn-run.loading .spin  { display: block; }
+        .btn-run.loading .arrow { display: none; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── Error ── */
+        .error-box {
+            display: none;
+            padding: 0.9rem 1.25rem;
+            background: #fff5f5;
+            border: 1.5px solid #fca5a5;
+            border-radius: 13px;
+            font-size: 0.88rem;
+            color: #991b1b;
+        }
+        .error-box.show { display: block; }
+
+        /* ── Model cards grid ── */
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.1rem;
+        }
+
+        .model-card {
+            background: var(--white);
+            border: 1.5px solid var(--warm-mid);
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 4px 6px 0 rgba(43,29,23,0.06);
+            display: flex;
+            flex-direction: column;
+            transition: box-shadow 0.3s;
+        }
+
+        .card-header {
+            padding: 1.1rem 1.25rem 0.9rem;
+            border-bottom: 1px solid var(--coral-bg);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .model-icon {
+            width: 38px; height: 38px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.15rem;
+            flex-shrink: 0;
+        }
+
+        .model-info { flex: 1; min-width: 0; }
+        .model-name {
+            font-weight: 700;
+            font-size: 0.95rem;
+            color: var(--ink);
+            line-height: 1.2;
+        }
+        .model-version {
+            font-size: 0.72rem;
+            color: var(--ink-soft);
+            font-family: 'DM Mono', monospace;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .card-status {
+            width: 9px; height: 9px;
+            border-radius: 50%;
+            background: #d1d5db;
+            flex-shrink: 0;
+            transition: background 0.3s;
+        }
+        .card-status.loading { background: #fbbf24; animation: pulse 1s ease-in-out infinite; }
+        .card-status.done    { background: #4ade80; animation: none; }
+        .card-status.error   { background: #f87171; animation: none; }
+        @keyframes pulse { 50% { opacity: 0.4; } }
+
+        .card-body {
+            padding: 1.1rem 1.25rem;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 0.9rem;
+        }
+
+        .card-response {
+            font-size: 0.88rem;
+            line-height: 1.65;
+            color: var(--ink);
+            min-height: 80px;
+            flex: 1;
+        }
+        .card-response.empty { color: var(--warm-mid); font-style: italic; }
+
+        /* Typing cursor */
+        .card-response .tcursor {
+            display: inline-block;
+            width: 2px; height: 0.9em;
+            background: var(--coral);
+            margin-left: 2px;
+            vertical-align: text-bottom;
+            animation: blink 0.85s step-end infinite;
+        }
+        @keyframes blink { 50% { opacity: 0; } }
+
+        .card-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.5rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--coral-bg);
+        }
+
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            gap: 0.1rem;
+        }
+        .stat-label {
+            font-size: 0.66rem;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--warm-mid);
+        }
+        .stat-value {
+            font-family: 'DM Mono', monospace;
+            font-size: 0.82rem;
+            font-weight: 500;
+            color: var(--ink);
+        }
+        .stat-value.pending { color: var(--warm-mid); }
+
+        /* Winner crown on stat */
+        .stat-value.winner { color: var(--coral); font-weight: 700; }
+
+        /* ── Comparison section ── */
+        .compare-section {
+            display: none;
+            flex-direction: column;
+            gap: 1.5rem;
+            animation: fadeUp 0.4s ease;
+        }
+        .compare-section.visible { display: flex; }
+
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(14px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .compare-heading {
+            font-family: 'DM Serif Display', Georgia, serif;
+            font-size: 1.4rem;
+            color: var(--ink);
+        }
+        .compare-heading em { font-style: italic; color: var(--coral); }
+
+        .compare-block {
+            background: var(--white);
+            border: 1.5px solid var(--warm-mid);
+            border-radius: 20px;
+            padding: 1.5rem 1.75rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.2rem;
+            box-shadow: 4px 6px 0 rgba(43,29,23,0.06);
+        }
+
+        .metric-group { display: flex; flex-direction: column; gap: 0.9rem; }
+
+        .metric-title {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--ink-soft);
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid var(--coral-bg);
+        }
+
+        .metric-row {
+            display: grid;
+            grid-template-columns: 80px 1fr 90px 24px;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .metric-name {
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--ink);
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+        .metric-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .bar-track {
+            height: 10px;
+            background: var(--coral-pale);
+            border-radius: 99px;
+            overflow: hidden;
+        }
+        .bar-fill {
+            height: 100%;
+            border-radius: 99px;
+            width: 0%;
+            transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .metric-val {
+            font-family: 'DM Mono', monospace;
+            font-size: 0.78rem;
+            color: var(--ink-soft);
+            text-align: right;
+        }
+
+        .crown {
+            font-size: 0.9rem;
+            opacity: 0;
+            transition: opacity 0.3s 0.6s;
+        }
+        .crown.show { opacity: 1; }
+
+        /* ── Summary pills ── */
+        .summary-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.6rem;
+        }
+        .summary-pill {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.4rem 0.9rem;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            border: 1.5px solid;
+        }
+
+        /* ── Footer ── */
+        footer {
+            text-align: center;
+            font-size: 0.75rem;
+            color: var(--warm-mid);
+        }
+
+        /* ── Responsive ── */
+        @media (max-width: 760px) {
+            .cards-grid { grid-template-columns: 1fr; }
+            .metric-row { grid-template-columns: 70px 1fr 80px 20px; }
+        }
+        @media (max-width: 500px) {
+            .prompt-footer { flex-direction: column; align-items: flex-start; }
+            .btn-run { width: 100%; justify-content: center; }
+            header { flex-direction: column; align-items: flex-start; }
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+
+<div class="wrap">
+
+    <!-- Header -->
+    <header>
+        <div class="wordmark">
+            <h1><em>compare</em> models</h1>
+            <p>Mistral · Llama · Gemma — one prompt, three answers, via Hugging Face</p>
+        </div>
+        <button class="key-toggle" onclick="toggleDrawer()">
+            <div class="key-dot" id="key-dot"></div>
+            Hugging Face token
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                <path d="M2 4.5L6 8l4-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </button>
+    </header>
+
+    <!-- Key drawer -->
+    <div class="key-drawer" id="key-drawer">
+        <span class="drawer-label">Hugging Face access token — one token for all three models</span>
+        <div class="key-row">
+            <input type="password" id="api-key-input" placeholder="hf_…" autocomplete="off">
+            <button class="btn-save" onclick="saveKey()">Save</button>
+        </div>
+        <span class="key-note">Free token at huggingface.co/settings/tokens (Read access is enough) · Stored locally, never shared.</span>
+    </div>
+
+    <!-- Prompt -->
+    <div class="prompt-card">
+        <div class="prompt-top">
+            <label class="prompt-label" for="prompt">Your <em>prompt</em></label>
+            <span class="token-note">Max <span id="max-label">256</span> output tokens</span>
+        </div>
+        <textarea id="prompt" placeholder="Ask anything — all three models will answer simultaneously…" maxlength="3000"></textarea>
+        <div class="prompt-footer">
+            <div class="max-tokens-row">
+                <span>Tokens</span>
+                <input type="range" id="max-tokens" min="64" max="512" step="64" value="256"
+                       oninput="document.getElementById('max-label').textContent = this.value">
+            </div>
+            <button class="btn-run" id="run-btn" onclick="runComparison()">
+                <div class="spin"></div>
+                <span class="arrow">Compare all three →</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Error -->
+    <div class="error-box" id="error-box"></div>
+
+    <!-- Model cards -->
+    <div class="cards-grid">
+
+        <!-- Mistral -->
+        <div class="model-card" id="card-mistral">
+            <div class="card-header">
+                <div class="model-icon" style="background:#fff7ed;">🔥</div>
+                <div class="model-info">
+                    <div class="model-name" style="color:var(--mistral)">Mistral</div>
+                    <div class="model-version">Mistral-7B-Instruct-v0.3</div>
+                </div>
+                <div class="card-status" id="status-mistral"></div>
+            </div>
+            <div class="card-body">
+                <div class="card-response empty" id="response-mistral">Waiting for your prompt…</div>
+                <div class="card-stats">
+                    <div class="stat-item">
+                        <span class="stat-label">Time</span>
+                        <span class="stat-value pending" id="stat-mistral-time">—</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Tok/s</span>
+                        <span class="stat-value pending" id="stat-mistral-tps">—</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Tokens</span>
+                        <span class="stat-value pending" id="stat-mistral-cost">—</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Llama -->
+        <div class="model-card" id="card-llama">
+            <div class="card-header">
+                <div class="model-icon" style="background:#f5f3ff;">🦙</div>
+                <div class="model-info">
+                    <div class="model-name" style="color:var(--llama)">Llama</div>
+                    <div class="model-version">Llama-3.2-3B-Instruct</div>
+                </div>
+                <div class="card-status" id="status-llama"></div>
+            </div>
+            <div class="card-body">
+                <div class="card-response empty" id="response-llama">Waiting for your prompt…</div>
+                <div class="card-stats">
+                    <div class="stat-item">
+                        <span class="stat-label">Time</span>
+                        <span class="stat-value pending" id="stat-llama-time">—</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Tok/s</span>
+                        <span class="stat-value pending" id="stat-llama-tps">—</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Tokens</span>
+                        <span class="stat-value pending" id="stat-llama-cost">—</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gemma -->
+        <div class="model-card" id="card-gemma">
+            <div class="card-header">
+                <div class="model-icon" style="background:#eff6ff;">💎</div>
+                <div class="model-info">
+                    <div class="model-name" style="color:var(--gemma)">Gemma</div>
+                    <div class="model-version">gemma-2-2b-it</div>
+                </div>
+                <div class="card-status" id="status-gemma"></div>
+            </div>
+            <div class="card-body">
+                <div class="card-response empty" id="response-gemma">Waiting for your prompt…</div>
+                <div class="card-stats">
+                    <div class="stat-item">
+                        <span class="stat-label">Time</span>
+                        <span class="stat-value pending" id="stat-gemma-time">—</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Tok/s</span>
+                        <span class="stat-value pending" id="stat-gemma-tps">—</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Tokens</span>
+                        <span class="stat-value pending" id="stat-gemma-cost">—</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Comparison section -->
+    <div class="compare-section" id="compare-section">
+
+        <h2 class="compare-heading">How they <em>compared</em></h2>
+
+        <div class="compare-block">
+
+            <!-- Speed -->
+            <div class="metric-group">
+                <div class="metric-title">⚡ Speed — response time (lower is better)</div>
+                <div class="metric-row" id="bar-row-mistral-speed">
+                    <div class="metric-name"><div class="metric-dot" style="background:var(--mistral)"></div>Mistral</div>
+                    <div class="bar-track"><div class="bar-fill" id="bar-mistral-speed" style="background:var(--mistral)"></div></div>
+                    <div class="metric-val" id="val-mistral-speed">—</div>
+                    <div class="crown" id="crown-mistral-speed">🏆</div>
+                </div>
+                <div class="metric-row">
+                    <div class="metric-name"><div class="metric-dot" style="background:var(--llama)"></div>Llama</div>
+                    <div class="bar-track"><div class="bar-fill" id="bar-llama-speed" style="background:var(--llama)"></div></div>
+                    <div class="metric-val" id="val-llama-speed">—</div>
+                    <div class="crown" id="crown-llama-speed">🏆</div>
+                </div>
+                <div class="metric-row">
+                    <div class="metric-name"><div class="metric-dot" style="background:var(--gemma)"></div>Gemma</div>
+                    <div class="bar-track"><div class="bar-fill" id="bar-gemma-speed" style="background:var(--gemma)"></div></div>
+                    <div class="metric-val" id="val-gemma-speed">—</div>
+                    <div class="crown" id="crown-gemma-speed">🏆</div>
+                </div>
+            </div>
+
+            <!-- Throughput -->
+            <div class="metric-group">
+                <div class="metric-title">🔢 Throughput — tokens per second (higher is better)</div>
+                <div class="metric-row">
+                    <div class="metric-name"><div class="metric-dot" style="background:var(--mistral)"></div>Mistral</div>
+                    <div class="bar-track"><div class="bar-fill" id="bar-mistral-tps" style="background:var(--mistral)"></div></div>
+                    <div class="metric-val" id="val-mistral-tps">—</div>
+                    <div class="crown" id="crown-mistral-tps">🏆</div>
+                </div>
+                <div class="metric-row">
+                    <div class="metric-name"><div class="metric-dot" style="background:var(--llama)"></div>Llama</div>
+                    <div class="bar-track"><div class="bar-fill" id="bar-llama-tps" style="background:var(--llama)"></div></div>
+                    <div class="metric-val" id="val-llama-tps">—</div>
+                    <div class="crown" id="crown-llama-tps">🏆</div>
+                </div>
+                <div class="metric-row">
+                    <div class="metric-name"><div class="metric-dot" style="background:var(--gemma)"></div>Gemma</div>
+                    <div class="bar-track"><div class="bar-fill" id="bar-gemma-tps" style="background:var(--gemma)"></div></div>
+                    <div class="metric-val" id="val-gemma-tps">—</div>
+                    <div class="crown" id="crown-gemma-tps">🏆</div>
+                </div>
+            </div>
+
+            <!-- Output tokens -->
+            <div class="metric-group">
+                <div class="metric-title">📝 Output tokens — response length (higher is more thorough)</div>
+                <div class="metric-row">
+                    <div class="metric-name"><div class="metric-dot" style="background:var(--mistral)"></div>Mistral</div>
+                    <div class="bar-track"><div class="bar-fill" id="bar-mistral-cost" style="background:var(--mistral)"></div></div>
+                    <div class="metric-val" id="val-mistral-cost">—</div>
+                    <div class="crown" id="crown-mistral-cost">🏆</div>
+                </div>
+                <div class="metric-row">
+                    <div class="metric-name"><div class="metric-dot" style="background:var(--llama)"></div>Llama</div>
+                    <div class="bar-track"><div class="bar-fill" id="bar-llama-cost" style="background:var(--llama)"></div></div>
+                    <div class="metric-val" id="val-llama-cost">—</div>
+                    <div class="crown" id="crown-llama-cost">🏆</div>
+                </div>
+                <div class="metric-row">
+                    <div class="metric-name"><div class="metric-dot" style="background:var(--gemma)"></div>Gemma</div>
+                    <div class="bar-track"><div class="bar-fill" id="bar-gemma-cost" style="background:var(--gemma)"></div></div>
+                    <div class="metric-val" id="val-gemma-cost">—</div>
+                    <div class="crown" id="crown-gemma-cost">🏆</div>
+                </div>
+            </div>
+
+            <!-- Summary pills -->
+            <div class="summary-row" id="summary-row"></div>
+
+        </div>
+    </div>
+
+    <footer>Free inference via Hugging Face · Mistral-7B-Instruct-v0.3 · Llama-3.2-3B-Instruct · gemma-2-2b-it · Free token at huggingface.co/settings/tokens</footer>
+
+</div>
+
+<script>
+/* ─── Model config ───────────────────────────── */
+const MODELS = [
+    {
+        key:   'mistral',
+        id:    'mistralai/Mistral-7B-Instruct-v0.3',
+        label: 'Mistral',
+        emoji: '🔥',
+        color: '#f97316',
+    },
+    {
+        key:   'llama',
+        id:    'meta-llama/Llama-3.2-3B-Instruct',
+        label: 'Llama',
+        emoji: '🦙',
+        color: '#7c3aed',
+    },
+    {
+        key:   'gemma',
+        id:    'google/gemma-2-2b-it',
+        label: 'Gemma',
+        emoji: '💎',
+        color: '#2563eb',
+    },
+];
+
+/* ─── Init ───────────────────────────────────── */
+(function init() {
+    const saved = localStorage.getItem('hf_api_key');
+    if (saved) {
+        document.getElementById('api-key-input').value = saved;
+        document.getElementById('key-dot').classList.add('set');
+    }
+    document.getElementById('prompt').addEventListener('keydown', e => {
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) runComparison();
+    });
+})();
+
+/* ─── Key drawer ─────────────────────────────── */
+function toggleDrawer() {
+    document.getElementById('key-drawer').classList.toggle('open');
+}
+function saveKey() {
+    const v = document.getElementById('api-key-input').value.trim();
+    if (!v) return;
+    localStorage.setItem('hf_api_key', v);
+    document.getElementById('key-dot').classList.add('set');
+    document.getElementById('key-drawer').classList.remove('open');
+}
+
+/* ─── Single model fetch ─────────────────────── */
+async function fetchModel(model, prompt, maxTokens, apiKey) {
+    const t0  = performance.now();
+    const res = await fetch('https://api-inference.huggingface.co/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+            'Content-Type':  'application/json',
+            'Authorization': `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+            model:      model.id,
+            max_tokens: maxTokens,
+            messages:   [{ role: 'user', content: prompt }],
+        }),
+    });
+    const elapsed = (performance.now() - t0) / 1000; // seconds
+
+    if (!res.ok) {
+        const e = await res.json().catch(() => ({}));
+        throw new Error(e.error?.message || `HTTP ${res.status}`);
+    }
+
+    const data   = await res.json();
+    const text   = data.choices[0].message.content;
+    const usage  = data.usage;
+    const outTok = usage.completion_tokens;
+    const inTok  = usage.prompt_tokens;
+
+    return { text, elapsed, outTok, inTok, tps: outTok / elapsed };
+}
+
+/* ─── UI helpers ─────────────────────────────── */
+function setStatus(key, state) {
+    const el = document.getElementById(`status-${key}`);
+    el.className = `card-status ${state}`;
+}
+
+function setResponse(key, text) {
+    const el = document.getElementById(`response-${key}`);
+    el.classList.remove('empty');
+    el.innerHTML = escHtml(text).replace(/\n/g, '<br>');
+}
+
+function setStats(key, { elapsed, tps, outTok }) {
+    document.getElementById(`stat-${key}-time`).textContent = `${elapsed.toFixed(2)}s`;
+    document.getElementById(`stat-${key}-tps`).textContent  = `${Math.round(tps)}`;
+    document.getElementById(`stat-${key}-cost`).textContent = `${outTok} tok`;
+    ['time','tps','cost'].forEach(s =>
+        document.getElementById(`stat-${key}-${s}`).classList.remove('pending'));
+}
+
+function showLoading(key) {
+    setStatus(key, 'loading');
+    const el = document.getElementById(`response-${key}`);
+    el.classList.remove('empty');
+    el.innerHTML = '<span class="tcursor"></span>';
+}
+
+function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* ─── Comparison bars ────────────────────────── */
+function renderComparison(results) {
+    // results: [{key, elapsed, tps, cost}, ...]
+    const section = document.getElementById('compare-section');
+    section.classList.add('visible');
+
+    // Speed: lower is better → winner has smallest elapsed
+    const minTime = Math.min(...results.map(r => r.elapsed));
+    const maxTime = Math.max(...results.map(r => r.elapsed));
+    results.forEach(r => {
+        const pct = maxTime === minTime ? 100 : (minTime / r.elapsed) * 100;
+        setTimeout(() => {
+            document.getElementById(`bar-${r.key}-speed`).style.width = `${pct}%`;
+        }, 80);
+        document.getElementById(`val-${r.key}-speed`).textContent = `${r.elapsed.toFixed(2)}s`;
+        if (r.elapsed === minTime) {
+            document.getElementById(`crown-${r.key}-speed`).classList.add('show');
+        }
+    });
+
+    // Throughput: higher is better
+    const maxTps = Math.max(...results.map(r => r.tps));
+    results.forEach(r => {
+        const pct = (r.tps / maxTps) * 100;
+        setTimeout(() => {
+            document.getElementById(`bar-${r.key}-tps`).style.width = `${pct}%`;
+        }, 80);
+        document.getElementById(`val-${r.key}-tps`).textContent = `${Math.round(r.tps)} t/s`;
+        if (r.tps === maxTps) {
+            document.getElementById(`crown-${r.key}-tps`).classList.add('show');
+        }
+    });
+
+    // Output tokens: higher is more thorough
+    const maxTok = Math.max(...results.map(r => r.outTok));
+    results.forEach(r => {
+        const pct = maxTok === 0 ? 0 : (r.outTok / maxTok) * 100;
+        setTimeout(() => {
+            document.getElementById(`bar-${r.key}-cost`).style.width = `${pct}%`;
+        }, 80);
+        document.getElementById(`val-${r.key}-cost`).textContent = `${r.outTok} tok`;
+        if (r.outTok === maxTok) {
+            document.getElementById(`crown-${r.key}-cost`).classList.add('show');
+        }
+    });
+
+    // Summary pills
+    const speedWinner = results.reduce((a, b) => a.elapsed < b.elapsed ? a : b);
+    const tpsWinner   = results.reduce((a, b) => a.tps    > b.tps    ? a : b);
+    const tokWinner   = results.reduce((a, b) => a.outTok > b.outTok ? a : b);
+    const m = MODELS.reduce((acc, m) => { acc[m.key] = m; return acc; }, {});
+
+    const pills = [
+        { label: '⚡ Fastest',        winner: speedWinner.key },
+        { label: '🔢 Best throughput', winner: tpsWinner.key },
+        { label: '📝 Most thorough',   winner: tokWinner.key },
+    ];
+    document.getElementById('summary-row').innerHTML = pills.map(p => {
+        const mod = m[p.winner];
+        return `<div class="summary-pill" style="color:${mod.color};border-color:${mod.color};background:${mod.color}18">
+            ${p.label}: <strong>${mod.emoji} ${mod.label}</strong>
+        </div>`;
+    }).join('');
+}
+
+/* ─── Main comparison run ────────────────────── */
+let running = false;
+
+async function runComparison() {
+    if (running) return;
+
+    const prompt  = document.getElementById('prompt').value.trim();
+    const apiKey  = localStorage.getItem('hf_api_key') || '';
+    const errBox  = document.getElementById('error-box');
+    const maxToks = parseInt(document.getElementById('max-tokens').value, 10);
+
+    errBox.classList.remove('show');
+
+    if (!prompt) {
+        errBox.textContent = 'Enter a prompt first.';
+        errBox.classList.add('show');
+        return;
+    }
+    if (!apiKey) {
+        errBox.textContent = 'Add your Groq API key using the button at the top right.';
+        errBox.classList.add('show');
+        toggleDrawer();
+        return;
+    }
+
+    running = true;
+    const btn = document.getElementById('run-btn');
+    btn.disabled = true;
+    btn.classList.add('loading');
+
+    // Reset UI
+    MODELS.forEach(m => {
+        showLoading(m.key);
+        ['time','tps','cost'].forEach(s => {
+            const el = document.getElementById(`stat-${m.key}-${s}`);
+            el.textContent = '—';
+            el.classList.add('pending');
+        });
+        ['speed','tps','cost'].forEach(s => {
+            const bar = document.getElementById(`bar-${m.key}-${s}`);
+            if (bar) bar.style.width = '0%';
+            const crown = document.getElementById(`crown-${m.key}-${s}`);
+            if (crown) crown.classList.remove('show');
+        });
+    });
+    document.getElementById('compare-section').classList.remove('visible');
+    document.getElementById('summary-row').innerHTML = '';
+
+    // Fire all three simultaneously
+    const settled = await Promise.allSettled(
+        MODELS.map(m => fetchModel(m, prompt, maxToks, apiKey))
+    );
+
+    const successResults = [];
+
+    settled.forEach((result, i) => {
+        const m = MODELS[i];
+        if (result.status === 'fulfilled') {
+            const r = result.value;
+            setStatus(m.key, 'done');
+            setResponse(m.key, r.text);
+            setStats(m.key, r);
+            successResults.push({ key: m.key, elapsed: r.elapsed, tps: r.tps, outTok: r.outTok });
+        } else {
+            setStatus(m.key, 'error');
+            const el = document.getElementById(`response-${m.key}`);
+            el.classList.add('empty');
+            el.innerHTML = `⚠ ${escHtml(result.reason?.message || 'Error')}`;
+        }
+    });
+
+    if (successResults.length >= 2) {
+        renderComparison(successResults);
+    }
+
+    running = false;
+    btn.disabled = false;
+    btn.classList.remove('loading');
+}
+
+/* ─── Background blobs (same as ask.html) ────── */
+(function bgInit() {
+    const canvas = document.getElementById('bg-canvas');
+    const ctx    = canvas.getContext('2d');
+    let W, H;
+    function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+    resize();
+    window.addEventListener('resize', resize);
+
+    let mouseX = W / 2, mouseY = H / 2, lastMX = mouseX, lastMY = mouseY;
+    window.addEventListener('mousemove', e => { mouseX = e.clientX; mouseY = e.clientY; });
+
+    const blobs = [
+        { x:0.15, y:0.12, vx: 0.00032, vy: 0.00022, r:0.36, rgb:[232, 96, 74], a:0.20 },
+        { x:0.82, y:0.10, vx:-0.00025, vy: 0.00030, r:0.28, rgb:[240,130,100], a:0.17 },
+        { x:0.48, y:0.75, vx: 0.00020, vy:-0.00028, r:0.40, rgb:[210,120, 95], a:0.13 },
+        { x:0.10, y:0.80, vx: 0.00028, vy: 0.00016, r:0.25, rgb:[255,195,170], a:0.20 },
+        { x:0.80, y:0.68, vx:-0.00018, vy:-0.00035, r:0.31, rgb:[175, 65, 40], a:0.12 },
+        { x:0.40, y:0.35, vx: 0.00013, vy: 0.00038, r:0.23, rgb:[248,160,130], a:0.15 },
+    ];
+
+    const ripples = [];
+    window.addEventListener('click', e => ripples.push({ x:e.clientX, y:e.clientY, r:4, alpha:0.5 }));
+
+    function tick() {
+        ctx.clearRect(0, 0, W, H);
+        const mvx = (mouseX - lastMX) * 0.000016;
+        const mvy = (mouseY - lastMY) * 0.000016;
+        lastMX = mouseX; lastMY = mouseY;
+        const nmx = mouseX / W, nmy = mouseY / H;
+        blobs.forEach(b => {
+            b.vx += (nmx - b.x) * 0.0000050 + mvx * 0.35;
+            b.vy += (nmy - b.y) * 0.0000050 + mvy * 0.35;
+            const spd = Math.sqrt(b.vx*b.vx + b.vy*b.vy);
+            if (spd > 0.0011) { b.vx *= 0.0011/spd; b.vy *= 0.0011/spd; }
+            b.vx *= 0.992; b.vy *= 0.992;
+            b.x += b.vx; b.y += b.vy;
+            const mg = 0.05;
+            if (b.x < -mg) { b.x = -mg; b.vx *= -0.6; }
+            if (b.x > 1+mg) { b.x = 1+mg; b.vx *= -0.6; }
+            if (b.y < -mg) { b.y = -mg; b.vy *= -0.6; }
+            if (b.y > 1+mg) { b.y = 1+mg; b.vy *= -0.6; }
+            const x = b.x*W, y = b.y*H, r = b.r*Math.min(W,H);
+            const [cr,cg,cb] = b.rgb;
+            const g = ctx.createRadialGradient(x,y,0,x,y,r);
+            g.addColorStop(0,    `rgba(${cr},${cg},${cb},${b.a})`);
+            g.addColorStop(0.45, `rgba(${cr},${cg},${cb},${(b.a*0.35).toFixed(3)})`);
+            g.addColorStop(1,    `rgba(${cr},${cg},${cb},0)`);
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+        });
+        for (let i = ripples.length-1; i >= 0; i--) {
+            const rp = ripples[i];
+            rp.r += 3.5; rp.alpha -= 0.016;
+            if (rp.alpha <= 0) { ripples.splice(i,1); continue; }
+            ctx.beginPath(); ctx.arc(rp.x,rp.y,rp.r,0,Math.PI*2);
+            ctx.strokeStyle = `rgba(232,96,74,${rp.alpha.toFixed(3)})`;
+            ctx.lineWidth = 1.5; ctx.stroke();
+        }
+        requestAnimationFrame(tick);
+    }
+    tick();
+})();
+</script>
+</body>
+</html>
